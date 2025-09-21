@@ -1,8 +1,30 @@
+using OpenAI;
+using OpenAI.Chat;
+using System.ClientModel;
+using System.Linq;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+// Add HttpContextAccessor to access request cancellation token
+builder.Services.AddHttpContextAccessor();
+
+// Add OpenAI client service
+builder.Services.AddSingleton(sp =>
+{
+    // Create a client configured to connect to the local OpenAI compatible service
+    var client = new ChatClient(
+        model: "gpt-4",  // Model name can be adjusted as needed
+        credential: new ApiKeyCredential("dummy-key"),  // Key is not used for local service
+        options: new OpenAIClientOptions()
+        {
+            Endpoint = new Uri("http://127.0.0.1:8014")
+        });
+    return client;
+});
 
 var app = builder.Build();
 
@@ -12,28 +34,43 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-var summaries = new[]
+// Add streaming endpoint for chat completions
+app.MapPost("/chat/stream", async (ChatClient chatClient, ChatRequest request, IHttpContextAccessor contextAccessor) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    var messages = new List<ChatMessage>();
+    
+    if (!string.IsNullOrEmpty(request.SystemPrompt))
+    {
+        messages.Add(new SystemChatMessage(request.SystemPrompt));
+    }
+    
+    foreach (var message in request.Messages)
+    {
+        messages.Add(new UserChatMessage(message));
+    }
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    var cancellationToken = contextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    return Results.Stream(async (stream) =>
+    {
+        AsyncCollectionResult<StreamingChatCompletionUpdate> response = chatClient.CompleteChatStreamingAsync(messages, cancellationToken: cancellationToken);
+        
+        await foreach (StreamingChatCompletionUpdate chatUpdate in response.WithCancellation(cancellationToken))
+        {
+            if (chatUpdate.ContentUpdate.Count > 0)
+            {
+                var content = string.Join("", chatUpdate.ContentUpdate.Select(update => update.Text));
+                await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(content));
+                await stream.FlushAsync();
+            }
+        }
+    }, "text/plain; charset=utf-8");
+});
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+public class ChatRequest
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    public string? SystemPrompt { get; set; }
+    public List<string> Messages { get; set; } = new();
 }
