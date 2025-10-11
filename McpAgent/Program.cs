@@ -1,67 +1,95 @@
-﻿using System.ClientModel;
-
-using Microsoft.Extensions.AI;
+﻿using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.SemanticKernel;
+using Microsoft.SemanticKernel.ChatCompletion;
+using Microsoft.SemanticKernel.Connectors.OpenAI;
 
 using ModelContextProtocol.Client;
 
-using OpenAI;
+var model = "Qwen/Qwen3-Next-80B-A3B-Instruct";
+var baseUrl = Environment.GetEnvironmentVariable("MODEL_SCOPE_BASE_URL");
+var apiKey = Environment.GetEnvironmentVariable("MODEL_SCOPE_API_KEY");
 
-namespace McpAgent;
+var builder = Kernel.CreateBuilder().AddOpenAIChatCompletion(
+    model,
+    new Uri(baseUrl),
+    apiKey
+);
 
-public static class Program {
+builder.Services.AddLogging(
+    services => services.AddConsole().SetMinimumLevel(LogLevel.Error)
+);
 
-    public static async Task Main(string[] args) {
-        var loggerFactory = LoggerFactory.Create(builder => {
-            builder.AddConsole();
-            // builder.AddConsole()
-        });
+var serializeOptions = new JsonSerializerOptions {
+   Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+   PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+};
 
-        var logger = loggerFactory.CreateLogger(typeof(Program));
+var kernel = builder.Build();
 
-        var mcpClient = await McpClientFactory.CreateAsync(
-            new SseClientTransport(new SseClientTransportOptions {
-                Endpoint = new Uri("http://localhost:5000")
-            })
-        );
-        var mcpTools = await mcpClient.ListToolsAsync();
+var loggerFactory = kernel.GetRequiredService<ILoggerFactory>();
 
-        foreach (var tool in mcpTools) {
-            Console.WriteLine($"Tool: {tool.Name}, {tool.Description}, {tool.AdditionalProperties}");
+var transport = new HttpClientTransport(
+    new HttpClientTransportOptions {
+        Name = "Weather",
+        Endpoint = new Uri("http://localhost:5000"),
+    },
+    loggerFactory
+);
+
+await transport.ConnectAsync();
+var mcpClient = await McpClient.CreateAsync(
+    transport,
+    null,
+    loggerFactory
+);
+
+var tools = await mcpClient.ListToolsAsync();
+
+// foreach (var tool in tools) {
+//     Console.Write($"{tool.Name}: {tool.Description}");
+// }
+
+kernel.Plugins.AddFromFunctions(
+    "Weather",
+    tools.Select(tool => tool.AsKernelFunction())
+);
+
+var settings = new OpenAIPromptExecutionSettings {
+    FunctionChoiceBehavior = FunctionChoiceBehavior.Auto(
+        functions: tools.Select(tool => tool.AsKernelFunction()),
+        autoInvoke: true,
+        options: new FunctionChoiceBehaviorOptions {
+            AllowConcurrentInvocation = false,
+            AllowParallelCalls = false,
+            AllowStrictSchemaAdherence = true,
+            // RetainArgumentTypes = true
         }
+    ),
+    Temperature = 0.2f,
+    TopP = 0.8f,
+    MaxTokens = 2048,
+    ReasoningEffort = "high",
+};
 
-        var options = new OpenAIClientOptions {
-            Endpoint = new Uri("http://127.0.0.1:8014/v1/")
-        };
-        var client = new OpenAIClient(
-            new ApiKeyCredential("1234567890"),
-            options
-        ).GetChatClient("gpt-oss-20b");
+// var chatService = kernel.GetRequiredService<IChatCompletionService>();
+// chatService.GetChatMessageContentsAsync()
 
-        var chatClient = client.AsIChatClient().AsBuilder().Build();
-        List<ChatMessage> messages = [];
+var prompt = "What is the weather in New York?";
+var stream = kernel.InvokePromptStreamingAsync(
+    prompt,
+    new KernelArguments(settings)
+);
 
-        while (true) {
-            Console.Write("Q: ");
-            var question = Console.ReadLine();
-            messages.Add(new ChatMessage(ChatRole.User, question));
-
-            var stream = chatClient.GetStreamingResponseAsync(
-                messages,
-                new ChatOptions { Tools = [.. mcpTools], ToolMode = ChatToolMode.Auto }
-            );
-
-            List<ChatResponseUpdate> updates = [];
-
-            await foreach (var update in stream) {
-                Console.Write(update);
-                updates.Add(update);
-            }
-
-            Console.WriteLine();
-            messages.AddMessages(updates);
-        }
-
+await foreach (var update in stream) {
+    if (update is OpenAIStreamingChatMessageContent chunk) {
+        var content = JsonSerializer.Serialize(chunk, serializeOptions);
+        Console.WriteLine(content + "\n");
     }
-
+    else {
+        Console.WriteLine($"\n\n Unknown update type: {update.GetType()} \n\n");
+    }
 }
