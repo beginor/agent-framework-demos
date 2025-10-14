@@ -4,19 +4,17 @@ using System.Text.Json;
 
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
-
 using ModelContextProtocol.Client;
-
 using OpenAI;
 
 
-// var baseUrl = // "http://127.0.0.1:8014/v1/";
+// var baseUrl = "http://172.21.11.160:10800/v1/";
 // var apiKey = "k-1234567890";
 // var model = "gpt-oss-20b";
 
 var apiKey = Environment.GetEnvironmentVariable("MODEL_SCOPE_API_KEY");
 var baseUrl = Environment.GetEnvironmentVariable("MODEL_SCOPE_BASE_URL");
-var model = "Qwen/Qwen3-235B-A22B-Thinking-2507"; // "ZhipuAI/GLM-4.6";
+var model = "ZhipuAI/GLM-4.6"; // "Qwen/Qwen3-235B-A22B-Thinking-2507";
 
 // var baseUrl = "http://127.0.0.1:3000/v1/";
 // var apiKey = "k-admin123";
@@ -95,5 +93,7 @@ var prompt = """
 var stream = agent.RunStreamingAsync(prompt, thread: null, agentRunOpts);
 
 await foreach (var update in stream) {
-    Console.Write(update.Text);
+    var text = JsonSerializer.Serialize(update, jsonOpts);
+    Console.WriteLine(text);
+    Console.WriteLine();
 }
