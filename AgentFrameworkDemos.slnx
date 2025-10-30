@@ -3,4 +3,5 @@
   <Project Path="McpAgent\McpAgent.csproj" Type="C#" />
   <Project Path="McpApi/McpApi.csproj" />
   <Project Path="McpServer/McpServer.csproj" />
+  <Project Path="VectorStoreDemo\VectorStoreDemo.csproj" Type="Classic C#" />
 </Solution>
