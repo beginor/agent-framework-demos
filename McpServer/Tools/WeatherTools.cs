@@ -6,13 +6,18 @@ using ModelContextProtocol.Server;
 namespace McpServer.Tools;
 
 [McpServerToolType]
-public class WeatherTools(IHttpClientFactory clientFactory) {
+public class WeatherTools(
+    IHttpClientFactory clientFactory,
+    IHttpContextAccessor contextAccessor
+) {
 
     [McpServerTool()]
     [Description("Get weather alerts for a US state.")]
     public async Task<string> GetAlerts(
         [Description("The US state to get alerts for. Use the 2 letter abbreviation for the state (e.g. NY).")]string state
     ) {
+        var request = contextAccessor.HttpContext;
+        Console.WriteLine("Request: " + request);
         var client = clientFactory.CreateClient("WeatherApi");
         using var jsonDoc = await client.ReadJsonDocumentAsync(
             $"/alerts/active/area/{state}"
@@ -41,6 +46,8 @@ public class WeatherTools(IHttpClientFactory clientFactory) {
         [Description("Latitude of the location.")] double latitude,
         [Description("Longitude of the location.")] double longitude
     ) {
+        var request = contextAccessor.HttpContext;
+        Console.WriteLine("Request: " + request);
         var client = clientFactory.CreateClient("WeatherApi");
         var pointUrl = string.Create(CultureInfo.InvariantCulture, $"/points/{latitude},{longitude}");
         using var jsonDocument = await client.ReadJsonDocumentAsync(pointUrl);

@@ -9,7 +9,8 @@ public static class Program {
 
     public static void Main(string[] args) {
         var builder = WebApplication.CreateBuilder(args);
-        builder.Services.AddMcpServer()
+        builder.Services.AddHttpContextAccessor()
+            .AddMcpServer()
             .WithHttpTransport()
             .WithTools<WeatherTools>();
 
@@ -32,7 +33,7 @@ public static class Program {
         });
 
         var app = builder.Build();
-        app.MapMcp();
+        app.MapMcp("/api/mcp");
 
         app.Run();
     }

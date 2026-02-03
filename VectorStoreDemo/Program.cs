@@ -17,7 +17,7 @@ var openai = new OpenAIClient(
         Endpoint = new Uri(baseUrl!)
     }
 );
-var chat = openai.GetChatClient(model);
+var chat = openai.GetChatClient(model).AsIChatClient();
 
 var searchTool = new HostedFileSearchTool {
     // searchTool.Name = "Vector Search Tool";
@@ -42,15 +42,18 @@ var loggerFactory = LoggerFactory.Create(logging => {
     logging.AddConsole().SetMinimumLevel(LogLevel.Debug);
 });
 
-var agent = new OpenAIChatClientAgent(
+
+var agent = new ChatClientAgent(
     chat,
     "you are a helpful agent",
     "demo agent",
     "vector store demo agent",
-    loggerFactory
+    loggerFactory: loggerFactory
 );
 
-var result = await agent.RunAsync(messages, agent.GetNewThread(), agentOptions);
+var session = await agent.GetNewSessionAsync();
+
+var result = await agent.RunAsync(messages, session, agentOptions);
 Console.WriteLine(result.Text);
 
 // var streaming = agent.RunStreamingAsync(messages, agent.GetNewThread(), agentOptions);
