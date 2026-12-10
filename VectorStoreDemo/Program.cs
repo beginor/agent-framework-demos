@@ -51,7 +51,7 @@ var agent = new ChatClientAgent(
     loggerFactory: loggerFactory
 );
 
-var session = await agent.GetNewSessionAsync();
+var session = await agent.CreateSessionAsync();
 
 var result = await agent.RunAsync(messages, session, agentOptions);
 Console.WriteLine(result.Text);

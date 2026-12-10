@@ -36,13 +36,13 @@ internal static class AgentContextProviderBase {
                 // )
             }
         );
-        var thread = await agent.GetNewSessionAsync();
+        var session = await agent.CreateSessionAsync();
         while (true) {
             var userInput = Console.ReadLine();
             if (userInput == "Exit") {
                 break;
             }
-            var response = await agent.RunAsync(userInput, thread);
+            var response = await agent.RunAsync(userInput!, session);
             Console.WriteLine($"Agent Output：{response}\n");
         }
 

@@ -1,7 +1,8 @@
 <Solution>
-  <Project Path="AgentDemo\AgentDemo.csproj" Type="Classic C#" />
-  <Project Path="McpAgent\McpAgent.csproj" Type="C#" />
+  <Project Path="AgentDemo\AgentDemo.csproj" Type="C#" />
+  <Project Path="ChatDemo/ChatDemo.csproj" />
+  <Project Path="McpAgent\McpAgent.csproj" />
   <Project Path="McpApi/McpApi.csproj" />
   <Project Path="McpServer/McpServer.csproj" />
-  <Project Path="VectorStoreDemo\VectorStoreDemo.csproj" Type="Classic C#" />
+  <Project Path="VectorStoreDemo\VectorStoreDemo.csproj" Type="C#" />
 </Solution>

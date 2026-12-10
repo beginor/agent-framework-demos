@@ -33,20 +33,18 @@ public static class Program {
                 ChatOptions = new ChatOptions {
                     Instructions = "你是产品咨询客服，优先参考搜索结果回答，回答时注明信息来源",
                 },
-                AIContextProviderFactory = async (ctx, token) => {
-                    return new TextSearchProvider(
+                AIContextProviders = [
+                    new TextSearchProvider(
                         MockSearchAsync,
-                        ctx.SerializedState,
-                        ctx.JsonSerializerOptions,
                         new TextSearchProviderOptions {
                             SearchTime = TextSearchProviderOptions.TextSearchBehavior.BeforeAIInvoke,
                             RecentMessageMemoryLimit = 6,
                         }
-                    );
-                },
+                    )
+                ],
             }
         );
-        var session = await agent.GetNewSessionAsync();
+        var session = await agent.CreateSessionAsync();
         while (true) {
             var userInput = Console.ReadLine();
             if (userInput.ToLower() == "exit") {
