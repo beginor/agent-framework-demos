@@ -1,23 +1,19 @@
-﻿using System;
-using System.ClientModel;
+﻿using System.ClientModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
 
 using OpenAI;
 using OpenAI.Responses;
 using OpenAI.Chat;
-using OpenAI.Models;
 
 namespace ChatDemo;
 
 [Experimental("OPENAI001")]
 public static class Program {
 
-    private static readonly string baseUrl = "http://172.21.11.157:20800/v1/";
-    private static readonly string model = "qwen4-35b-a3b";
-    private static readonly string apiKey = "sk-llama-swap-123";
+    private static readonly string baseUrl = "http://127.0.0.1:10800/v1/";
+    private static readonly string model = "h20/agent";
+    private static readonly string apiKey = "sk-123456";
 
-    // [Experimental("OPENAI001")]
     public static async Task Main(string[] args) {
         if (args.Length == 0) {
             Console.WriteLine("Please choise chat or response");
@@ -33,7 +29,6 @@ public static class Program {
         }
     }
 
-    // [Experimental("OPENAI001")]
     private static async Task ResponseAsync() {
         var client = new ResponsesClient(
             new ApiKeyCredential(apiKey),
@@ -47,7 +42,7 @@ public static class Program {
             Model = model,
             StreamingEnabled = true,
             ReasoningOptions = new ResponseReasoningOptions {
-                ReasoningEffortLevel = ResponseReasoningEffortLevel.High,
+                ReasoningEffortLevel = ResponseReasoningEffortLevel.Low,
                 ReasoningSummaryVerbosity = ResponseReasoningSummaryVerbosity.Auto
             },
         };

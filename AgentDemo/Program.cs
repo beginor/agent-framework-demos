@@ -1,37 +1,44 @@
 ﻿using System.ClientModel;
-using Microsoft.Agents.AI;
-using Microsoft.Agents.AI.OpenAI;
-using Microsoft.Extensions.AI;
-using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics.CodeAnalysis;
 
-using OpenAI;
+using Microsoft.Agents.AI;
+using Microsoft.Extensions.AI;
+
+using OpenAI.Responses;
 
 namespace AgentDemo;
 
+[Experimental("OPENAI001")]
 public static class Program {
 
     public static async Task Main(string[] args) {
-        var baseUrl = "http://172.21.11.160:10800/v1";
-        var apikey = "YOUR_API_KEY";
-        var model = "glm-4.7-flash";
+        var baseUrl = "http://127.0.0.1:10800/v1";
+        var apikey = "sk-123456";
+        var model = "h20/large";
 
-        var openaiClient = new OpenAIClient(
+        var openaiClient = new ResponsesClient(
             new ApiKeyCredential(apikey),
-            new OpenAIClientOptions {
+            new ResponsesClientOptions {
                 Endpoint = new Uri(baseUrl)
             });
-        var chatClient = openaiClient.GetChatClient(model)
-            .AsIChatClient()
-            .AsBuilder()
-            .Build();
 
-        var agent = chatClient.AsAIAgent(
+        var agent = openaiClient.AsIChatClientWithStoredOutputDisabled(model).AsAIAgent(
             new ChatClientAgentOptions {
                 Id = "ProductConsultAgent",
                 Name = "ProductConsultAgent",
                 Description = "提供产品咨询和退货政策信息",
                 ChatOptions = new ChatOptions {
                     Instructions = "你是产品咨询客服，优先参考搜索结果回答，回答时注明信息来源",
+                    // Ask the model to think and return a reasoning summary.
+                    Reasoning = new ReasoningOptions {
+                        Effort = ReasoningEffort.Low,
+                        Output = ReasoningOutput.Summary,
+                    },
+                    // The local gateway is stateless: it does not persist responses, so the client
+                    // must not send previous_response_id on the next turn.
+                    RawRepresentationFactory = _ => new CreateResponseOptions {
+                        StoredOutputEnabled = false,
+                    },
                 },
                 AIContextProviders = [
                     new TextSearchProvider(
@@ -50,8 +57,29 @@ public static class Program {
             if (userInput.ToLower() == "exit") {
                 break;
             }
-            var response = await agent.RunAsync(userInput, session);
-            Console.WriteLine($"Agent Output：{response}\n");
+            var inReasoning = false;
+            var inAnswer = false;
+            await foreach (var update in agent.RunStreamingAsync(userInput, session)) {
+                foreach (var content in update.Contents) {
+                    switch (content) {
+                        case TextReasoningContent reasoning:
+                            if (!inReasoning) {
+                                Console.WriteLine("Reasoning：");
+                                inReasoning = true;
+                            }
+                            Console.Write(reasoning.Text);
+                            break;
+                        case TextContent text:
+                            if (!inAnswer) {
+                                Console.WriteLine(inReasoning ? "\nAgent Output：" : "Agent Output：");
+                                inAnswer = true;
+                            }
+                            Console.Write(text.Text);
+                            break;
+                    }
+                }
+            }
+            Console.WriteLine("\n");
         }
     }
 
